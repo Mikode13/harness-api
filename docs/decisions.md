@@ -100,3 +100,19 @@ events after the last number a client saw.
 **Consequences:** A session's second prompt is rejected as busy until something ends the first run;
 the tests end it in the database. Subscribing to events as they happen, the executor, projects and
 clearing come next.
+
+## Session commands and conversation-scoped cursors
+
+**Decision:** Serialize clear and delete with prompt acceptance by locking the session and its
+active conversation in that order. Clear requires the id of the conversation the client saw.
+Delete marks the session as deleted. A transcript reader can supply the conversation id and
+a page size alongside the last event number.
+
+**Context:** Two devices can act on the same session. A delayed clear could otherwise archive
+a new conversation. Event numbers start again at one after a clear, so a cursor alone can skip
+new messages. See [clear and delete](https://github.com/Mikode13/harness-docs/blob/main/flows/clear-and-delete.md).
+
+**Consequences:** On a conversation mismatch the client gets 409 and can reopen the session.
+Readers that omit the new parameters keep their existing response. A deleted session retains
+the original prompt acknowledgements for retries. Future restore and push operations must also
+participate in the busy check once the API tracks them.

@@ -8,10 +8,11 @@ agent works on the server's own clone of the repository.
 
 The API stores its state in PostgreSQL and authenticates every request with an API key. It
 accepts prompts, creates the session the first prompt names, and keeps each conversation's
-events in one numbered order that a client reads from the last number it saw. It runs no agent
-yet: a prompt's run stays `setting_up`, since the executor, its sandbox and the harness come
-next, and a session can have no projects yet. Those are
-designed in [`harness-docs`](https://github.com/Mikode13/harness-docs), including the
+events in one numbered order. Clients can open, rename, clear and delete sessions and page
+through the active conversation.
+
+Runs stay in `setting_up` until the API integrates the executor, its sandbox and the harness.
+Sessions cannot have projects yet. See the designs in [`harness-docs`](https://github.com/Mikode13/harness-docs), including the
 [run lifecycle](https://github.com/Mikode13/harness-docs/blob/main/design/run-lifecycle.md),
 [data model](https://github.com/Mikode13/harness-docs/blob/main/design/data-model.md) and
 [server-managed workspaces](https://github.com/Mikode13/harness-docs/blob/main/design/workspace-and-git.md).
@@ -57,6 +58,23 @@ curl -X POST http://localhost:3000/sessions/<session id>/prompts \
 ```
 
 The ids of a session and of a prompt are UUIDs of version 7, which the client generates.
+
+## Session commands
+
+Use the same bearer key on each request. Open a session with `GET /sessions/:sessionId`
+to get its title, workspace, active `conversationId` and current run, if any.
+
+- Rename it with `PATCH /sessions/:sessionId` and `{ "title": "Interview notes" }`.
+- Read `GET /sessions/:sessionId/events?conversationId=<id>&after=0&limit=50`. While
+  `hasMore` is true, use the last event's number as `after`. If another device cleared the
+  session, reopen it on 409 and start the new conversation at zero.
+- Clear with `POST /sessions/:sessionId/clear` and `{ "conversationId": "<id>" }`. This
+  archives that conversation and returns the new conversation's id.
+- Delete with `DELETE /sessions/:sessionId` to hide the session and reject new prompts.
+
+Clear and delete return 409 while a run is active. Until the executor lands, accepted runs
+stay in `setting_up`. See the [HTTP contract](docs/architecture.md#dependencies-and-contracts)
+for errors and compatibility with clients that read all events at once.
 
 ## Development
 
