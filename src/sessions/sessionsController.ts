@@ -35,9 +35,15 @@ function userOf(request: AuthenticatedRequest): string {
 	return request.userId;
 }
 
-// PostgreSQL cannot store NUL in either a title or a message payload.
+// In Unicode mode a valid pair matches as one code point. Reject lone surrogates
+// before PostgreSQL parses the message as JSONB or a title loses the character.
 function isValidText(value: unknown): value is string {
-	return typeof value === 'string' && value.trim() !== '' && !value.includes('\0');
+	return (
+		typeof value === 'string' &&
+		value.trim() !== '' &&
+		!value.includes('\0') &&
+		!/\p{Surrogate}/u.test(value)
+	);
 }
 
 function wholeNumber(value: unknown, name: string): number {
@@ -76,7 +82,7 @@ export class SessionsController {
 	): Promise<SessionSummary> {
 		const { title } = (body ?? {}) as Record<string, unknown>;
 		if (!isValidText(title)) {
-			throw new BadRequestException('A non-empty title without NUL is required.');
+			throw new BadRequestException('The title must be non-empty Unicode text without NUL.');
 		}
 		return this.sessions.rename(userOf(request), uuidV7(sessionId, 'sessionId'), title);
 	}
@@ -118,7 +124,7 @@ export class SessionsController {
 	): Promise<Omit<PromptAccepted, 'created'>> {
 		const { promptId, text, workspace } = (body ?? {}) as Record<string, unknown>;
 		if (!isValidText(text))
-			throw new BadRequestException('text must be non-empty and contain no NUL.');
+			throw new BadRequestException('The prompt must be non-empty Unicode text without NUL.');
 		if (workspace !== undefined && workspace !== 'none') {
 			throw new BadRequestException('workspace can only be "none" for now.');
 		}

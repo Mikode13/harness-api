@@ -84,16 +84,19 @@ describe('session commands', () => {
 		await expect((await request('GET')).json()).resolves.toMatchObject({ title: prefix + '…' });
 	});
 
-	it('rejects a prompt containing NUL before creating the session', async () => {
-		const body = { promptId: uuidv7(), text: 'a\0b', workspace: 'none' };
-		expect((await request('POST', '/prompts', body)).status).toBe(400);
-		expect((await request('GET')).status).toBe(404);
-		expect((await request('POST', '/prompts', { ...body, text: 'valid' })).status).toBe(201);
-	});
+	it.each(['a\0b', '\ud800', '\udfff'])(
+		'rejects invalid prompt text %j before creating the session',
+		async text => {
+			const body = { promptId: uuidv7(), text, workspace: 'none' };
+			expect((await request('POST', '/prompts', body)).status).toBe(400);
+			expect((await request('GET')).status).toBe(404);
+			expect((await request('POST', '/prompts', { ...body, text: 'valid' })).status).toBe(201);
+		},
+	);
 
 	it('rejects invalid titles, ids and page parameters', async () => {
 		await send();
-		for (const title of [null, 42, '  ', 'a\0b']) {
+		for (const title of [null, 42, '  ', 'a\0b', '\ud800', '\udfff']) {
 			expect((await request('PATCH', '', { title })).status).toBe(400);
 		}
 		expect((await request('POST', '/clear', {})).status).toBe(400);

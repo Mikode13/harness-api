@@ -80,7 +80,7 @@ created tries once more, and finds them.
   - `GET /health`: 200 `{"status":"ok"}`.
   - `POST /sessions/:sessionId/prompts` with `{ promptId, text, workspace? }`: 201 with
     `{ sessionId, conversationId, runId }` for a new prompt, 200 with the same body for a
-    prompt id already sent. Invalid UUIDv7 ids, blank text or text containing NUL return 400.
+    prompt id already sent. An invalid UUIDv7 id or invalid prompt text returns 400.
     The API returns 422 for a first prompt without `"workspace": "none"`, 409 while a run of the conversation is not
     ended, and 410 for a deleted session.
   - `GET /sessions`: the user's sessions that are not deleted, newest first by when the server created them, as
@@ -88,7 +88,8 @@ created tries once more, and finds them.
   - `GET /sessions/:sessionId` returns 200 with `{ id, title, createdAt, workspace, conversationId, activeRun }`.
     The active run is `{ id, state }` or `null`.
   - `PATCH /sessions/:sessionId` with `{ title }` returns 200 with the updated
-    `{ id, title, createdAt }`. The title must be a string without NUL and non-empty after trimming.
+    `{ id, title, createdAt }`. Both titles and prompt text must be well-formed Unicode strings
+    without NUL and non-empty after trimming. Lone UTF-16 surrogates return 400.
     Both default and user titles collapse whitespace, including line breaks, to single spaces
     and discard surrounding whitespace. Titles over 60 Unicode code points are shortened to the
     first 59, trimmed at the end and followed by `…`. Display the returned title. A user title

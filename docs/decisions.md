@@ -122,7 +122,7 @@ participate in the busy check once the API tracks them.
 ## Session titles from prompts and renames
 
 **Decision:** Use one formatter for default and user titles. Both inputs must be non-blank
-and free of NUL. Keep the original prompt text in its event.
+Unicode strings without NUL or lone surrogates. Keep the original prompt text in its event.
 
 **Context:** The [shared title rules](https://github.com/Mikode13/harness-docs/blob/f6597e23a4e65d7efdafa1787b05390fa8bed377/docs/decisions.md#session-titles-share-one-limit)
 keep the session list consistent across devices. PostgreSQL rejects NUL in text and JSONB.
