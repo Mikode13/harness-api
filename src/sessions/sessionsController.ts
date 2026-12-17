@@ -73,7 +73,7 @@ export class SessionsController {
 		if (typeof title !== 'string' || title.trim() === '' || title.includes('\0')) {
 			throw new BadRequestException('A non-empty title is required.');
 		}
-		return this.sessions.rename(userOf(request), uuidV7(sessionId, 'sessionId'), title.trim());
+		return this.sessions.rename(userOf(request), uuidV7(sessionId, 'sessionId'), title);
 	}
 
 	@Post(':sessionId/clear')

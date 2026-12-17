@@ -72,6 +72,9 @@ created tries once more, and finds them.
   with `reflect-metadata` and `rxjs` as its runtime peers.
 - **PostgreSQL**, through `pg`, and **PGlite** (`@electric-sql/pglite`) for the tests, a
   development dependency only. **`uuid`** makes UUIDs of version 7 and validates the client's.
+- The remote CLI and mobile app use the command and error contract below until the shared
+  [contract package](https://github.com/Mikode13/harness-api/issues/12) is available
+  ([roadmap milestone 6](https://github.com/Mikode13/harness-docs/blob/main/roadmap.md)).
 - **The HTTP contract.** Every route but the health check needs `Authorization: Bearer <key>` and
   answers 401 without a valid one.
   - `GET /health`: 200 `{"status":"ok"}`.
@@ -86,11 +89,18 @@ created tries once more, and finds them.
     The active run is `{ id, state }` or `null`.
   - `PATCH /sessions/:sessionId` with `{ title }` returns 200 with the updated
     `{ id, title, createdAt }`. The title must be a string without NUL and non-empty after trimming.
-    A user title survives later prompts and clears.
+    Both default and user titles collapse whitespace, including line breaks, to single spaces
+    and discard surrounding whitespace. Titles over 60 Unicode code points are shortened to the
+    first 59, trimmed at the end and followed by `…`. Display the returned title. A user title
+    survives later prompts and clears.
   - `POST /sessions/:sessionId/clear` with the current `{ conversationId }` returns 200 with
     the new `{ conversationId }`. The title and workspace stay. An outdated id returns 409.
+    Reopen the session before retrying. Never repeat the clear automatically with a new id.
   - `DELETE /sessions/:sessionId` returns 204. The session disappears from the list. New
     prompts return 410, while retries of accepted prompt ids still get their original acknowledgement.
+    After losing the response, a client retrying the same delete for a previously visible session
+    under the same user treats 404 as success and removes it locally. A 404 alone cannot tell
+    whether the first request succeeded, another device deleted it or the id was unknown.
   - Clear and delete return 409 during `setting_up`, `running`, `waiting_for_input` or `cancelling`.
     They lock the session and then the active conversation in the same order as prompt acceptance.
   - `GET /sessions/:sessionId/events?after=N` returns 200 with `{ conversationId, events }` in

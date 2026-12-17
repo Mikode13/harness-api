@@ -110,7 +110,9 @@ a page size alongside the last event number.
 
 **Context:** Two devices can act on the same session. A delayed clear could otherwise archive
 a new conversation. Event numbers start again at one after a clear, so a cursor alone can skip
-new messages. See [clear and delete](https://github.com/Mikode13/harness-docs/blob/main/flows/clear-and-delete.md).
+new messages. See the
+[product decision](https://github.com/Mikode13/harness-docs/blob/d0ff8319c0751ec98d6fdd0e7a47809ae1f89f07/docs/decisions.md#clear-and-replay-identify-the-conversation)
+and the [clear and delete flow](https://github.com/Mikode13/harness-docs/blob/d0ff8319c0751ec98d6fdd0e7a47809ae1f89f07/flows/clear-and-delete.md).
 
 **Consequences:** On a conversation mismatch the client gets 409 and can reopen the session.
 Readers that omit the new parameters keep their existing response. A deleted session retains

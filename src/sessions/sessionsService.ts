@@ -17,8 +17,11 @@ import {
 /** The schema version of the events this API writes itself, such as the user's message. */
 export const USER_MESSAGE_SCHEMA_VERSION = 1;
 
-/** How long a default title is: the first prompt's text, cut short. */
+/** Default and user titles share the same single-line limit. */
 const TITLE_LENGTH = 60;
+
+// Keep this fixed SQL list in sync with the predicate of the runs_one_active index.
+const ACTIVE_RUN_STATES = "('setting_up', 'running', 'waiting_for_input', 'cancelling')";
 
 export interface PromptInput {
 	sessionId: string;
@@ -131,7 +134,7 @@ export class SessionsService {
 			 FROM sessions s
 			 JOIN conversations c ON c.user_id = s.user_id AND c.session_id = s.id AND c.archived_at IS NULL
 			 LEFT JOIN runs r ON r.conversation_id = c.id AND r.user_id = s.user_id
-			   AND r.state IN ('setting_up', 'running', 'waiting_for_input', 'cancelling')
+			   AND r.state IN ${ACTIVE_RUN_STATES}
 			 WHERE s.user_id = $1 AND s.id = $2 AND s.deleted_at IS NULL`,
 			[userId, sessionId],
 		);
@@ -150,7 +153,7 @@ export class SessionsService {
 			`UPDATE sessions SET title = $3, title_set_by_user = true
 			 WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL
 			 RETURNING id, title, created_at`,
-			[userId, sessionId, title],
+			[userId, sessionId, sessionTitle(title)],
 		);
 		if (!rows[0]) throw new NotFoundException();
 		return summary(rows[0]);
@@ -262,7 +265,7 @@ async function acceptNewPrompt(
 		await tx.query('INSERT INTO sessions (user_id, id, title, workspace) VALUES ($1, $2, $3, $4)', [
 			userId,
 			input.sessionId,
-			defaultTitle(input.text),
+			sessionTitle(input.text),
 			'none',
 		]);
 		await startConversation(tx, userId, input.sessionId);
@@ -341,7 +344,7 @@ async function lockConversation(tx: Queryable, userId: string, sessionId: string
 async function requireIdle(tx: Queryable, userId: string, conversationId: string): Promise<void> {
 	const { rows: active } = await tx.query<{ id: string }>(
 		`SELECT id FROM runs WHERE conversation_id = $1 AND user_id = $2
-		 AND state IN ('setting_up', 'running', 'waiting_for_input', 'cancelling')`,
+		 AND state IN ${ACTIVE_RUN_STATES}`,
 		[conversationId, userId],
 	);
 	if (active.length > 0) throw busy();
@@ -356,8 +359,13 @@ async function lockIdleSession(tx: Queryable, userId: string, sessionId: string)
 	return conversation;
 }
 
-function defaultTitle(text: string): string {
+function sessionTitle(text: string): string {
 	const line = text.trim().replace(/\s+/g, ' ');
-	if (line.length <= TITLE_LENGTH) return line === '' ? 'New session' : line;
-	return `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…`;
+	// Count code points so truncation cannot split a surrogate pair.
+	const characters = Array.from(line);
+	if (characters.length <= TITLE_LENGTH) return line === '' ? 'New session' : line;
+	return `${characters
+		.slice(0, TITLE_LENGTH - 1)
+		.join('')
+		.trimEnd()}…`;
 }

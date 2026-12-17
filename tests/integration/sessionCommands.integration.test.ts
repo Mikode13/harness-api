@@ -56,7 +56,7 @@ describe('session commands', () => {
 			conversationId: first.conversationId,
 			activeRun: { id: first.runId, state: 'setting_up' },
 		});
-		const renamed = await request('PATCH', '', { title: '  My project  ' });
+		const renamed = await request('PATCH', '', { title: '  My\r\n\t  project  ' });
 		expect(renamed.status).toBe(200);
 		await expect(renamed.json()).resolves.toMatchObject({ id: sessionId, title: 'My project' });
 		await finish(first.runId);
@@ -67,6 +67,21 @@ describe('session commands', () => {
 			[sessionId],
 		);
 		expect(rows).toEqual([{ title_set_by_user: true }]);
+	});
+
+	it('uses the same single-line limit for default and user titles', async () => {
+		const prefix = 'a'.repeat(58) + '🚀';
+		const long = '  ' + prefix + '\nmore  ';
+		await send(long);
+		await expect((await request('GET')).json()).resolves.toMatchObject({ title: prefix + '…' });
+		const exact = prefix + 'b';
+		await expect((await request('PATCH', '', { title: exact })).json()).resolves.toMatchObject({
+			title: exact,
+		});
+		const renamed = await request('PATCH', '', { title: long });
+		expect(renamed.status).toBe(200);
+		await expect(renamed.json()).resolves.toMatchObject({ title: prefix + '…' });
+		await expect((await request('GET')).json()).resolves.toMatchObject({ title: prefix + '…' });
 	});
 
 	it('rejects invalid titles, ids and page parameters', async () => {
@@ -180,6 +195,7 @@ describe('session commands', () => {
 		};
 		await finish(accepted.runId);
 		expect((await request('DELETE')).status).toBe(204);
+		expect((await request('DELETE')).status).toBe(404);
 		await expect((await fetch(`${test.url}/sessions`, { headers })).json()).resolves.toEqual([]);
 		expect((await request('GET')).status).toBe(404);
 		expect((await request('GET', '/events')).status).toBe(404);
