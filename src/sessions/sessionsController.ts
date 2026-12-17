@@ -35,6 +35,11 @@ function userOf(request: AuthenticatedRequest): string {
 	return request.userId;
 }
 
+// PostgreSQL cannot store NUL in either a title or a message payload.
+function isValidText(value: unknown): value is string {
+	return typeof value === 'string' && value.trim() !== '' && !value.includes('\0');
+}
+
 function wholeNumber(value: unknown, name: string): number {
 	if (typeof value !== 'string' || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
 		throw new BadRequestException(`${name} must be a non-negative whole number.`);
@@ -70,8 +75,8 @@ export class SessionsController {
 		@Body() body: unknown,
 	): Promise<SessionSummary> {
 		const { title } = (body ?? {}) as Record<string, unknown>;
-		if (typeof title !== 'string' || title.trim() === '' || title.includes('\0')) {
-			throw new BadRequestException('A non-empty title is required.');
+		if (!isValidText(title)) {
+			throw new BadRequestException('A non-empty title without NUL is required.');
 		}
 		return this.sessions.rename(userOf(request), uuidV7(sessionId, 'sessionId'), title);
 	}
@@ -112,8 +117,8 @@ export class SessionsController {
 		@Res({ passthrough: true }) response: StatusResponse,
 	): Promise<Omit<PromptAccepted, 'created'>> {
 		const { promptId, text, workspace } = (body ?? {}) as Record<string, unknown>;
-		if (typeof text !== 'string' || text.trim() === '')
-			throw new BadRequestException('text is required.');
+		if (!isValidText(text))
+			throw new BadRequestException('text must be non-empty and contain no NUL.');
 		if (workspace !== undefined && workspace !== 'none') {
 			throw new BadRequestException('workspace can only be "none" for now.');
 		}

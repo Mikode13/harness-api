@@ -80,8 +80,8 @@ created tries once more, and finds them.
   - `GET /health`: 200 `{"status":"ok"}`.
   - `POST /sessions/:sessionId/prompts` with `{ promptId, text, workspace? }`: 201 with
     `{ sessionId, conversationId, runId }` for a new prompt, 200 with the same body for a
-    prompt id already sent. 400 for an id that is not a UUID of version 7 or an empty text, 422
-    for a first prompt without `"workspace": "none"`, 409 while a run of the conversation is not
+    prompt id already sent. Invalid UUIDv7 ids, blank text or text containing NUL return 400.
+    The API returns 422 for a first prompt without `"workspace": "none"`, 409 while a run of the conversation is not
     ended, and 410 for a deleted session.
   - `GET /sessions`: the user's sessions that are not deleted, newest first by when the server created them, as
     `{ id, title, createdAt }`.

@@ -111,10 +111,21 @@ a page size alongside the last event number.
 **Context:** Two devices can act on the same session. A delayed clear could otherwise archive
 a new conversation. Event numbers start again at one after a clear, so a cursor alone can skip
 new messages. See the
-[product decision](https://github.com/Mikode13/harness-docs/blob/d0ff8319c0751ec98d6fdd0e7a47809ae1f89f07/docs/decisions.md#clear-and-replay-identify-the-conversation)
-and the [clear and delete flow](https://github.com/Mikode13/harness-docs/blob/d0ff8319c0751ec98d6fdd0e7a47809ae1f89f07/flows/clear-and-delete.md).
+[product decision](https://github.com/Mikode13/harness-docs/blob/f6597e23a4e65d7efdafa1787b05390fa8bed377/docs/decisions.md#clear-and-replay-identify-the-conversation)
+and the [clear and delete flow](https://github.com/Mikode13/harness-docs/blob/f6597e23a4e65d7efdafa1787b05390fa8bed377/flows/clear-and-delete.md).
 
 **Consequences:** On a conversation mismatch the client gets 409 and can reopen the session.
 Readers that omit the new parameters keep their existing response. A deleted session retains
 the original prompt acknowledgements for retries. Future restore and push operations must also
 participate in the busy check once the API tracks them.
+
+## Session titles from prompts and renames
+
+**Decision:** Use one formatter for default and user titles. Both inputs must be non-blank
+and free of NUL. Keep the original prompt text in its event.
+
+**Context:** The [shared title rules](https://github.com/Mikode13/harness-docs/blob/f6597e23a4e65d7efdafa1787b05390fa8bed377/docs/decisions.md#session-titles-share-one-limit)
+keep the session list consistent across devices. PostgreSQL rejects NUL in text and JSONB.
+
+**Consequences:** Validation rejects invalid input before storage. Shortening a title counts
+Unicode code points to avoid splitting a surrogate pair.
